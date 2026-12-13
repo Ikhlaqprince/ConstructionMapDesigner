@@ -30,3 +30,24 @@ Full editing tools, touch gestures, dimensioning, project-saving UI and export a
 - Grid snapping and grid visibility toggle
 - Undo/Redo history (up to 100 actions)
 - Drawing is in-memory; Room save/load is Phase 5
+
+
+## Phase 3 - Construction Measurements
+
+Implemented foundations:
+- Measurement units: mm, cm, m, inches and feet.
+- Unit conversion through millimeters as the internal base.
+- Selectable wall thickness: 4, 9 and 13 inches.
+- Custom wall thickness in millimeters.
+- Wall drawing tool with physical thickness metadata.
+- Room rectangle tool with width, height and area labels.
+- Dimension display in the selected unit.
+- Floor/slab height, ceiling height and grid-spacing settings.
+- Local persistent construction preferences.
+- Existing drawing tools, undo/redo, pan, zoom and grid retained.
+
+Important:
+The current canvas uses a provisional drawing-world scale of 10 mm per
+world coordinate unit. This phase establishes the measurement foundation.
+A calibrated print/export scale and advanced architectural object library
+must be validated in later phases.

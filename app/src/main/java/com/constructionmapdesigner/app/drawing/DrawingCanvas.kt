@@ -10,6 +10,10 @@ import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import android.view.View
 import kotlin.math.abs
+import kotlin.math.hypot
+import android.graphics.RectF
+import com.constructionmapdesigner.app.utils.LengthUnit
+import com.constructionmapdesigner.app.utils.DimensionFormatter
 
 class DrawingCanvas(context: Context) : View(context) {
     val engine = DrawingEngine()
@@ -28,6 +32,34 @@ class DrawingCanvas(context: Context) : View(context) {
     private var drawing = false
     private var points = mutableListOf<PointF>()
     private var previewEnd: PointF? = null
+
+    // Canvas world coordinates use 10 mm per world unit.
+    private val millimetersPerWorldUnit = 10.0
+
+    var displayUnit: LengthUnit = LengthUnit.FEET
+        set(value) {
+            field = value
+            invalidate()
+        }
+
+    var wallThicknessMm: Double = 228.6
+        set(value) {
+            field = value.coerceIn(25.4, 2000.0)
+            invalidate()
+        }
+
+    var showDimensions: Boolean = true
+        set(value) {
+            field = value
+            invalidate()
+        }
+
+    private val dimensionPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.rgb(30, 90, 135)
+        textSize = 13f
+        style = Paint.Style.FILL
+        textAlign = Paint.Align.CENTER
+    }
 
     private val bg = Paint().apply { color = Color.rgb(250, 252, 255) }
     private val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -97,7 +129,12 @@ class DrawingCanvas(context: Context) : View(context) {
     private fun drawElement(canvas: Canvas, e: DrawingElement, paint: Paint) {
         if (e.points.isEmpty()) return
         paint.color = if (paint === preview) Color.rgb(35, 125, 190) else e.color
-        paint.strokeWidth = e.strokeWidth
+        paint.strokeWidth = if (e.type == DrawingTool.WALL) {
+            (e.wallThicknessMm / millimetersPerWorldUnit).toFloat().coerceIn(1f, 200f)
+        } else {
+            e.strokeWidth
+        }
+
         val first = e.points.first()
         val last = e.points.last()
         when (e.type) {
@@ -111,13 +148,92 @@ class DrawingCanvas(context: Context) : View(context) {
                     canvas.drawPath(path, paint)
                 }
             }
-            DrawingTool.LINE -> canvas.drawLine(first.x, first.y, last.x, last.y, paint)
-            DrawingTool.RECTANGLE -> canvas.drawRect(
-                minOf(first.x, last.x), minOf(first.y, last.y),
-                maxOf(first.x, last.x), maxOf(first.y, last.y), paint
-            )
+            DrawingTool.LINE, DrawingTool.WALL -> {
+                canvas.drawLine(first.x, first.y, last.x, last.y, paint)
+            }
+
+            DrawingTool.RECTANGLE, DrawingTool.ROOM -> {
+                canvas.drawRect(
+                    minOf(first.x, last.x), minOf(first.y, last.y),
+                    maxOf(first.x, last.x), maxOf(first.y, last.y), paint
+                )
+            }
+
             else -> Unit
         }
+
+        if (showDimensions && e.points.size >= 2) {
+            drawDimensions(canvas, e)
+        }
+    }
+
+    private fun drawDimensions(canvas: Canvas, e: DrawingElement) {
+        val a = e.points.first()
+        val b = e.points.last()
+
+        val dx = abs(b.x - a.x).toDouble() * millimetersPerWorldUnit
+        val dy = abs(b.y - a.y).toDouble() * millimetersPerWorldUnit
+
+        val midX = (a.x + b.x) / 2f
+        val midY = (a.y + b.y) / 2f
+
+        val oldSize = dimensionPaint.textSize
+        dimensionPaint.textSize = 13f / zoom
+
+        if (e.type == DrawingTool.ROOM || e.type == DrawingTool.RECTANGLE) {
+            val widthText = DimensionFormatter.format(dx, displayUnit)
+            val heightText = DimensionFormatter.format(dy, displayUnit)
+
+            canvas.drawText(
+                widthText,
+                midX,
+                minOf(a.y, b.y) - 9f / zoom,
+                dimensionPaint
+            )
+
+            canvas.save()
+            canvas.rotate(-90f, maxOf(a.x, b.x) + 12f / zoom, midY)
+            canvas.drawText(
+                heightText,
+                maxOf(a.x, b.x) + 12f / zoom,
+                midY,
+                dimensionPaint
+            )
+            canvas.restore()
+
+            if (e.type == DrawingTool.ROOM) {
+                val area = dx * dy
+                val areaText = DimensionFormatter.formatArea(area, displayUnit)
+                canvas.drawText(
+                    areaText,
+                    midX,
+                    maxOf(a.y, b.y) + 20f / zoom,
+                    dimensionPaint
+                )
+            }
+        } else {
+            val length = hypot(dx, dy)
+            canvas.drawText(
+                DimensionFormatter.format(length, displayUnit),
+                midX,
+                midY - 10f / zoom,
+                dimensionPaint
+            )
+
+            if (e.type == DrawingTool.WALL) {
+                canvas.drawText(
+                    "Wall " + DimensionFormatter.format(
+                        e.wallThicknessMm,
+                        displayUnit
+                    ),
+                    midX,
+                    midY + 18f / zoom,
+                    dimensionPaint
+                )
+            }
+        }
+
+        dimensionPaint.textSize = oldSize
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
@@ -175,10 +291,27 @@ class DrawingCanvas(context: Context) : View(context) {
                     val end = if (activeTool == DrawingTool.PEN) rawEnd else snapEngine.snap(rawEnd)
                     val finalPoints = when (activeTool) {
                         DrawingTool.PEN -> points.toList()
-                        DrawingTool.LINE, DrawingTool.RECTANGLE -> listOf(points.first(), end)
+                        DrawingTool.LINE,
+                        DrawingTool.RECTANGLE,
+                        DrawingTool.ROOM -> listOf(points.first(), end)
+
+                        DrawingTool.WALL -> listOf(points.first(), end)
                         else -> emptyList()
                     }
-                    if (finalPoints.isNotEmpty()) engine.add(DrawingElement(activeTool, finalPoints))
+
+                    if (finalPoints.isNotEmpty()) {
+                        engine.add(
+                            DrawingElement(
+                                type = activeTool,
+                                points = finalPoints,
+                                wallThicknessMm = if (activeTool == DrawingTool.WALL) {
+                                    wallThicknessMm
+                                } else {
+                                    0.0
+                                }
+                            )
+                        )
+                    }
                 }
                 drawing = false; points.clear(); previewEnd = null
                 invalidate()

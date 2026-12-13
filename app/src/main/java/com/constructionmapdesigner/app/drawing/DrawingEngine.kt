@@ -4,13 +4,16 @@ import android.graphics.Color
 import android.graphics.PointF
 import kotlin.math.hypot
 
-enum class DrawingTool { PEN, LINE, RECTANGLE, ERASER, PAN }
+enum class DrawingTool {
+    PEN, LINE, RECTANGLE, ERASER, PAN, WALL, ROOM
+}
 
 data class DrawingElement(
     val type: DrawingTool,
     val points: List<PointF>,
     val color: Int = Color.rgb(25, 65, 105),
-    val strokeWidth: Float = 3.5f
+    val strokeWidth: Float = 3.5f,
+    val wallThicknessMm: Double = 0.0
 ) {
     fun copyDeep() = copy(points = points.map { PointF(it.x, it.y) })
 }
@@ -45,7 +48,7 @@ class DrawingEngine(private val historyLimit: Int = 100) {
         if (pts.isEmpty()) return false
         if (pts.size == 1) return distance(pts[0], point) <= radius
 
-        if (element.type == DrawingTool.RECTANGLE && pts.size >= 2) {
+        if ((element.type == DrawingTool.RECTANGLE || element.type == DrawingTool.ROOM) && pts.size >= 2) {
             val a = pts.first()
             val b = pts.last()
             val left = minOf(a.x, b.x)
