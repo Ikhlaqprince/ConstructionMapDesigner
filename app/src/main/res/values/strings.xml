@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">Construction Map Designer</string>
+    <string name="dashboard_title">Construction Map Designer</string>
+    <string name="dashboard_subtitle">Create building plans and construction site layouts</string>
+    <string name="new_building_plan">New Building Plan</string>
+    <string name="new_site_layout">New Site Layout</string>
+    <string name="my_projects">My Projects</string>
+    <string name="settings">Settings</string>
+</resources>

@@ -1,0 +1,8 @@
+<resources>
+    <color name="navy">#193B60</color>
+    <color name="blue">#2463A6</color>
+    <color name="background">#F4F7FB</color>
+    <color name="white">#FFFFFF</color>
+    <color name="text_primary">#172B4D</color>
+    <color name="text_secondary">#65758B</color>
+</resources>
