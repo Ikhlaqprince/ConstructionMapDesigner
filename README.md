@@ -21,3 +21,12 @@ The debug APK is published as `construction-map-designer-debug-apk`.
 - CI workflow
 
 Full editing tools, touch gestures, dimensioning, project-saving UI and export are scheduled for later phases.
+
+## Phase 2 - Drawing Engine
+- Interactive 2D canvas and grid
+- Finger drawing: Pen, Line and Rectangle
+- Eraser and Pan tools
+- Pinch zoom and toolbar zoom controls
+- Grid snapping and grid visibility toggle
+- Undo/Redo history (up to 100 actions)
+- Drawing is in-memory; Room save/load is Phase 5

@@ -1,3 +1,10 @@
 package com.constructionmapdesigner.app.drawing
-/** Touch gestures and tool routing will be implemented in Phase 2. */
-class TouchController
+
+import android.graphics.PointF
+
+class TouchController {
+    fun toWorld(x: Float, y: Float, scale: Float, offsetX: Float, offsetY: Float): PointF {
+        val s = scale.coerceAtLeast(0.01f)
+        return PointF((x - offsetX) / s, (y - offsetY) / s)
+    }
+}
